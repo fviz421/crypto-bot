@@ -37,6 +37,9 @@ svg{width:100%;height:auto}
 .bar{height:22px;border-radius:12px;width:0;animation:grow .8s forwards}
 @keyframes grow{to{width:var(--w)}}
 small{opacity:.7;display:block;margin-top:16px}
+.fact{font-size:1.25rem;background:var(--card);border-radius:20px;padding:12px 16px;margin:10px 0;text-align:left}
+.mk{opacity:0;animation:fade2 .4s 3.6s forwards}
+.slow{animation-duration:4s}
 .nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:center;gap:18px;padding:16px;background:var(--bg)}
 .nav button{font-size:2rem;border:0;border-radius:50%;width:68px;height:68px;background:var(--accent);color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.2)}
 .dots{display:flex;gap:8px}.dots i{width:12px;height:12px;border-radius:50%;background:var(--ink);opacity:.25}.dots i.on{opacity:1;background:var(--accent);transform:scale(1.3)}
@@ -49,15 +52,16 @@ small{opacity:.7;display:block;margin-top:16px}
 <div id="navbox"></div>
 <script>
 const $=s=>document.querySelector(s);
-let D=null,coin=null,step=0;
+let D=null,HI=null,coin=null,step=0;
 const EMO={BTC:"🟠",ETH:"💎",SOL:"🌞",XRP:"💧",BNB:"🟡"};
 const fmt=n=>"$"+(n>=1?n.toLocaleString(undefined,{maximumFractionDigits:n>=1000?0:2}):n.toPrecision(3));
 
 function load(){
   fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{D=d;render()}).catch(()=>{D=false;render()});
+  fetch("history.json?"+Date.now()).then(r=>r.json()).then(h=>{const f=!HI;HI=h;if(f&&coin&&step==5)render()}).catch(()=>{});
 }
 function pick(s){coin=s;step=1;render()}
-function go(n){step+=n;if(step<1||step>4){coin=null;step=0}render()}
+function go(n){step+=n;if(step<1||step>5){coin=null;step=0}render()}
 
 function picker(){
   return `<div class="big bounce">🪙</div><h1>Pick a coin!</h1><div class="grid">`+
@@ -73,7 +77,8 @@ function meet(c){
   <p style="font-size:1.4rem">Today I went ${up?"⬆️ up":"⬇️ down"} ${Math.abs(c.change24).toFixed(1)}%</p>
   <small>Updated ${ago(D.updated)}</small>`;
 }
-  function chart(c){
+
+function chart(c){
   const s=c.series,W=600,H=260,P=16;
   const xs=s.map(p=>p[0]),ys=s.map(p=>p[1]);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
@@ -89,7 +94,8 @@ function meet(c){
   <div class="big bounce" style="font-size:5rem">${up?"🤩":"😢"}</div>
   <div class="verdict" style="color:${col}">${up?"⬆️ Went UP":"⬇️ Went DOWN"} ${Math.abs(c.change14).toFixed(1)}%</div>`;
 }
- function why(c){
+
+function why(c){
   const items=[c.trend,...D.story];
   return `<h1>🤔 Why?</h1><div class="why">`+items.map((t,i)=>`<p style="animation-delay:${.3+i*.7}s">${t}</p>`).join("")+
   `</div><small>News from ${D.story_date}. These are best guesses, not advice!</small>`;
@@ -104,14 +110,34 @@ function recent(c){
     const day=i?new Date(r[0]).toLocaleDateString(undefined,{weekday:"short"}):"Now";
     return `<div class="row"><span>${day}</span><div class="bar" style="--w:${w}%;animation-delay:${i*.15}s;background:${up?"var(--up)":"var(--down)"}"></div><b>${fmt(r[1])} ${prev?(up?"⬆️":"⬇️"):""}</b></div>`}).join("");
 }
-  function render(){
+
+function big(c){
+  const h=HI&&HI[coin];
+  if(!h)return `<div class="big bounce">🛠️</div><h1>Loading the long story…</h1><p>Come back after the bot’s next run!</p>`;
+  const s=h.weekly,W=600,T=280,P=18;
+  const x0=s[0][0],x1=s[s.length-1][0],ly=s.map(p=>Math.log(p[1])),y0=Math.min(...ly),y1=Math.max(...ly);
+  const X=t=>P+(t-x0)/(x1-x0)*(W-2*P),Y=v=>T-P-(Math.log(v)-y0)/((y1-y0)||1)*(T-2*P);
+  const d="M"+s.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" L");
+  const falls=h.crashes.filter(k=>k.drop<=-50);
+  const mk=falls.map(k=>`<text class="mk" x="${X(k.bottom_ts).toFixed(1)}" y="${(Y(k.bottom_price)-8).toFixed(1)}" font-size="26" text-anchor="middle">😱</text>`).join("")+
+    `<text class="mk" x="${X(h.ath.ts).toFixed(1)}" y="${(Y(h.ath.price)-8).toFixed(1)}" font-size="26" text-anchor="middle">👑</text>`;
+  const below=(1-c.price/h.ath.price)*100;
+  return `<h1>🌍 The big picture</h1>
+  <div class="card"><svg viewBox="0 0 ${W} ${T}"><path class="draw slow" pathLength="1" d="${d}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round"/>${mk}</svg></div>
+  <div class="fact">🎢 Since ${new Date(x0).getFullYear()}, ${c.name} has gone on a giant adventure!</div>
+  <div class="fact">👑 Highest ever: <b>${fmt(h.ath.price)}</b></div>
+  <div class="fact">😱 ${falls.length} giant fall${falls.length==1?"":"s"} (more than half the price gone!)</div>
+  <div class="fact">📍 Right now: <b>${below<1?"at the top!":below.toFixed(0)+"% below the crown"}</b></div>`;
+}
+
+function render(){
   let h;
   if(D===null)h=`<div class="big bounce">⏳</div><h1>Waking up…</h1>`;
   else if(D===false)h=`<div class="big">😴</div><h1>No data yet</h1><p>Run the bot once, then come back!</p>`;
   else if(!coin)h=picker();
-  else h=[0,meet,chart,why,recent][step](D.coins[coin]);
+  else h=[0,meet,chart,why,recent,big][step](D.coins[coin]);
   $("#stage").innerHTML=`<div class="slide">${h}</div>`;
-  $("#navbox").innerHTML=coin?`<div class="nav"><button onclick="go(-1)">⬅️</button><div class="dots">${[1,2,3,4].map(i=>`<i class="${i==step?"on":""}"></i>`).join("")}</div><button onclick="go(1)">${step==4?"🏠":"➡️"}</button></div>`:"";
+  $("#navbox").innerHTML=coin?`<div class="nav"><button onclick="go(-1)">⬅️</button><div class="dots">${[1,2,3,4,5].map(i=>`<i class="${i==step?"on":""}"></i>`).join("")}</div><button onclick="go(1)">${step==5?"🏠":"➡️"}</button></div>`:"";
 }
 document.addEventListener("keydown",e=>{if(coin){if(e.key=="ArrowRight")go(1);if(e.key=="ArrowLeft")go(-1)}});
 let tx=0;
