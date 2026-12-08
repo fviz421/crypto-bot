@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto Storybook</title>
+<style>
+:root{--bg:#fff3d6;--ink:#2b2350;--card:#fff;--up:#22c55e;--down:#ef4444;--accent:#6c5ce7}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1740;--ink:#fff;--card:#2e2868}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:"Comic Sans MS","Trebuchet MS",system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow-x:hidden}
+.bg span{position:fixed;font-size:34px;opacity:.25;animation:float 9s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-30px) rotate(15deg)}}
+#stage{max-width:640px;margin:0 auto;padding:24px 16px 120px}
+.slide{animation:pop .5s ease both;text-align:center}
+@keyframes pop{from{opacity:0;transform:scale(.85) translateY(20px)}}
+h1{font-size:2rem;margin:.3em 0}
+.big{font-size:7rem;line-height:1.1}
+.bounce{display:inline-block;animation:bounce 1.2s ease-in-out infinite}
+@keyframes bounce{50%{transform:translateY(-22px) scale(1.06)}}
+.price{font-size:3rem;font-weight:700;color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.coin{background:var(--card);border:0;border-radius:28px;padding:20px 8px;font:inherit;color:inherit;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.12);animation:pop .5s ease both}
+.coin:active{transform:translateY(4px);box-shadow:none}
+.coin b{display:block;font-size:1.3rem}.coin i{font-size:3.2rem;font-style:normal;display:block}
+.card{background:var(--card);border-radius:28px;padding:16px;margin:14px 0;box-shadow:0 6px 0 rgba(0,0,0,.1)}
+svg{width:100%;height:auto}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 2.5s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.area{opacity:0;animation:fade 1s 2s forwards}@keyframes fade{to{opacity:.18}}
+.dot{opacity:0;animation:fade2 .3s 2.4s forwards,pulse 1s 2.4s infinite}
+@keyframes fade2{to{opacity:1}}@keyframes pulse{50%{r:11}}
+.verdict{font-size:2.2rem;font-weight:700}
+.why p{background:var(--card);border-radius:24px;padding:16px;margin:12px 0;font-size:1.25rem;text-align:left;opacity:0;animation:up .6s forwards}
+@keyframes up{from{transform:translateY(24px)}to{opacity:1}}
+.row{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;margin:12px 0;font-size:1.05rem}
+.bar{height:22px;border-radius:12px;width:0;animation:grow .8s forwards}
+@keyframes grow{to{width:var(--w)}}
+small{opacity:.7;display:block;margin-top:16px}
+.nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:center;gap:18px;padding:16px;background:var(--bg)}
+.nav button{font-size:2rem;border:0;border-radius:50%;width:68px;height:68px;background:var(--accent);color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.dots{display:flex;gap:8px}.dots i{width:12px;height:12px;border-radius:50%;background:var(--ink);opacity:.25}.dots i.on{opacity:1;background:var(--accent);transform:scale(1.3)}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<div class="bg"><span style="left:6%;top:12%">⭐</span><span style="left:86%;top:20%;animation-delay:2s">✨</span><span style="left:10%;top:70%;animation-delay:4s">🌈</span><span style="left:84%;top:75%;animation-delay:1s">⭐</span></div>
+<div id="stage"></div>
+<div id="navbox"></div>
+<script>
+const $=s=>document.querySelector(s);
+let D=null,coin=null,step=0;
+const EMO={BTC:"🟠",ETH:"💎",SOL:"🌞",XRP:"💧",BNB:"🟡"};
+const fmt=n=>"$"+(n>=1?n.toLocaleString(undefined,{maximumFractionDigits:n>=1000?0:2}):n.toPrecision(3));
+
+function load(){
+  fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{D=d;render()}).catch(
